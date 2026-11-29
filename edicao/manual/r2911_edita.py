@@ -190,11 +190,16 @@ L = ["[Script Info]", "ScriptType: v4.00+", "PlayResX: 1080", "PlayResY: 1920", 
      "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
      "Style: L,DejaVu Sans,68,&H00FFFFFF,&H0000CCFF,&H00101010,&H00000000,1,0,0,0,100,100,0,0,1,5,0,2,90,90,500,1", "", "[Events]",
      "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
-for i in range(0, len(wsl), 3):
-    g = wsl[i:i + 3]
+grupos, g = [], []
+for x in wsl:                                   # grupo de até 3 palavras, quebra em pausa > 0,6 s (não antecipa palavra)
+    if g and (len(g) == 3 or x[0] - g[-1][1] > 0.6): grupos.append(g); g = []
+    g.append(x)
+if g: grupos.append(g)
+for gi, g in enumerate(grupos):
+    prox = grupos[gi + 1][0][0] if gi + 1 < len(grupos) else 1e9
     for j, w in enumerate(g):
         txt = " ".join(("{\\c&H00CCFF&}" + x[2] + "{\\c&HFFFFFF&}") if k == j else x[2] for k, x in enumerate(g))
-        prox = wsl[i + 3][0] if i + 3 < len(wsl) else 1e9; fim = g[j + 1][0] if j + 1 < len(g) else min(w[1] + 0.15, prox)
+        fim = g[j + 1][0] if j + 1 < len(g) else min(w[1] + 0.25, prox)
         L.append(f"Dialogue: 0,{ts(w[0])},{ts(max(fim, w[0] + 0.06))},L,,0,0,0,,{txt}")
 leg = TMP / f"leg_{V}.ass"; leg.write_text("\n".join(L), encoding="utf-8")
 # ---------- vinheta + cor + legenda + áudio ----------
