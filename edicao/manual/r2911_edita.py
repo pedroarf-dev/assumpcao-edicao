@@ -116,6 +116,7 @@ def fx_apoio(d):   # efeito opcional no apoio: push-in lento ancorado (reenquadr
     z = f"({z0}+({z1}-{z0})*t/{d:.3f})"
     v = f",scale=w='trunc(1080*{z}/2)*2':h='trunc(1920*{z}/2)*2':eval=frame,crop=1080:1920:x='(iw-1080)*{ax}':y='(ih-1920)*{ay}'"
     if fx.get("pb"): v += ",hue=s=0,eq=contrast=1.08"
+    elif fx.get("contraste"): v += f",eq=contrast={fx['contraste']}:saturation={fx.get('sat', 1.0)}"
     return v
 for k, e in enumerate([e for e in ev if e["tipo"] == "apoio"]):
     f = TMP / f"{V}_apoio{k}.mov"; d = e["t1"] - e["t0"]
