@@ -109,10 +109,18 @@ zs = [e for e in ev if e["tipo"] == "zoom"]
 if zs:
     en = "+".join(f"between(t,{e['t0']:.3f},{e['t1']:.3f})" for e in zs)
     fc.append(f"{base}split[b0][b1];[b1]scale=1210:2150,crop=1080:1920:(iw-1080)/2:(ih-1920)*0.28[bz];[b0][bz]overlay=enable='{en}'[v0]"); base = "[v0]"
+def fx_apoio(d):   # efeito opcional no apoio: push-in lento ancorado (reenquadra) + P&B
+    fx = CFG.get("apoio_fx")
+    if not fx: return ""
+    z0, z1 = fx.get("zoom", [1.0, 1.0]); ax, ay = fx.get("ax", 0.5), fx.get("ay", 0.5)
+    z = f"({z0}+({z1}-{z0})*t/{d:.3f})"
+    v = f",scale=w='trunc(1080*{z}/2)*2':h='trunc(1920*{z}/2)*2':eval=frame,crop=1080:1920:x='(iw-1080)*{ax}':y='(ih-1920)*{ay}'"
+    if fx.get("pb"): v += ",hue=s=0,eq=contrast=1.08"
+    return v
 for k, e in enumerate([e for e in ev if e["tipo"] == "apoio"]):
     f = TMP / f"{V}_apoio{k}.mov"; d = e["t1"] - e["t0"]
     sh("ffmpeg", "-y", "-v", "error", "-ss", f"{e['s0'] - OFFA:.4f}", "-i", RAW / "apoio2911.mp4", "-an", "-vf",
-       "fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,format=yuv420p", "-frames:v", str(round(d * FPS)),
+       "fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" + fx_apoio(d) + ",setsar=1,format=yuv420p", "-frames:v", str(round(d * FPS)),
        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", f)
     entradas += ["-itsoffset", f"{e['t0']:.3f}", "-i", f]
     fc.append(f"{base}[{idx}:v]overlay=eof_action=pass:enable='between(t,{e['t0']:.3f},{e['t1']:.3f})'[v{idx}]"); base = f"[v{idx}]"; idx += 1
