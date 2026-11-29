@@ -1,6 +1,6 @@
 """Reel 29/11 (Por onde eu começo) — análise: baixa brutos/obras/capa pelo id do Drive, sincronia (palma + correlação),
 transcrição por frase com palavras, qualidade do apoio (nitidez/exposição por 0,5 s), quadros."""
-import json, subprocess, wave
+import json, os, subprocess, wave
 from pathlib import Path
 import numpy as np
 B = Path("/dados/r2911"); RAW = B / "raw"; AN = B / "an"; FR = AN / "frames"; OB = B / "obras"
@@ -16,7 +16,7 @@ def rc(*args):
     r = c.exec_run(cmd, demux=True); return (r.output[0] or b"").decode() + (r.output[1] or b"").decode()[-300:]
 IDS = {RAW: {"principal2911.mp4": "1dpMUVMiyxtHNnvLT0-02dH6KjO5jXv3u", "apoio2911.mp4": "1k5LW5rCRHte0RfRYP9DnNCyWigXJafwk"},
        OB: {"miro.png": "1eh-VPriq23xqBeWCJUx8zVITByBs9dXU", "picasso.png": "12SHe7hBNVJKADndAJjiKuDRRXBOmLTVP", "capa2911.jpg": "1PD32puX2evMOLHDXH8TljRdc3gDRpOR6"}}
-for pasta, d in IDS.items():
+for pasta, d in ([] if os.environ.get("SEM_DOWNLOAD") else IDS.items()):
     for n, fid in d.items():
         if not (pasta / n).exists():
             tmp = pasta / "_dl"; tmp.mkdir(exist_ok=True)
@@ -39,20 +39,17 @@ def wav(p):
 X = {p.name: wav(p) for p in sorted(RAW.glob("*.mp4")) if info[p.name]["audio"]}
 def env(x, hop=160): n = len(x) // hop; return np.abs(x[:n * hop]).reshape(n, hop).max(1)
 er = env(X["principal2911.mp4"]); off = {}
+def xcorr(a, b):  # lag (em amostras de 10 ms) tal que a[n] ~ b[n - lag]
+    a = np.maximum(np.diff(a), 0); b = np.maximum(np.diff(b), 0); a = (a - a.mean()) / (a.std() + 1e-9); b = (b - b.mean()) / (b.std() + 1e-9)
+    n = 1 << int(np.ceil(np.log2(len(a) + len(b)))); cc = np.fft.irfft(np.fft.rfft(a, n) * np.conj(np.fft.rfft(b, n)), n)
+    cc = np.concatenate([cc[-(len(b) - 1):], cc[:len(a)]]); k = int(cc.argmax()); return k - (len(b) - 1), float(cc.max() / (np.sort(cc)[-50] + 1e-9))
 if "apoio2911.mp4" in X:
-    e = env(X["apoio2911.mp4"]); pa, pb = int(er[:3000].argmax()), int(e[:3000].argmax())
-    # correlação do envelope em 60 s em volta da palma (confere a palma)
-    a = er[max(0, pa - 500):pa + 5500].copy(); b = e[max(0, pb - 500):pb + 5500].copy(); a -= a.mean(); b -= b.mean()
-    cc = np.correlate(a, b, "full"); lag = (int(cc.argmax()) - (len(b) - 1)) + (max(0, pa - 500) - max(0, pb - 500))
-    # correlação no meio do vídeo (deriva)
-    mid = len(er) // 2; a2 = er[mid:mid + 3000].copy(); a2 -= a2.mean(); best = None
-    for d in range(-400, 401, 1):
-        j0 = mid - (pa - pb) + d
-        if j0 < 0 or j0 + 3000 > len(e): continue
-        b2 = e[j0:j0 + 3000] - e[j0:j0 + 3000].mean(); s = float(np.dot(a2, b2))
-        if best is None or s > best[0]: best = (s, d)
-    off = {"palma_principal": pa / 100, "palma_apoio": pb / 100, "por_palma": round((pa - pb) / 100, 2), "corr": round(lag / 100, 2),
-           "deriva_meio": (best[1] / 100) if best else None}
+    e = env(X["apoio2911.mp4"]); lag, conf = xcorr(er, e)
+    pa, pb = int(er[:3000].argmax()), int(e[:3000].argmax())
+    h = len(er) // 2; lag1, _ = xcorr(er[:h], e); lag2, _ = xcorr(er[h:], e); lag2 += h
+    off = {"por_palma": round(lag / 100, 2), "corr_total": round(lag / 100, 2), "conf": round(conf, 2), "corr_1a_metade": round(lag1 / 100, 2),
+           "corr_2a_metade": round(lag2 / 100, 2), "pico_principal": pa / 100, "pico_apoio": pb / 100}
+    del X["apoio2911.mp4"]
 print("SYNC (t_principal = t_apoio + off)", json.dumps(off), flush=True)
 json.dump({"info": info, "off": off}, open(AN / "sync.json", "w"))
 # qualidade do apoio: a cada 0,5 s → nitidez (variância do laplaciano), média, % estourado
