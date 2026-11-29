@@ -1,16 +1,19 @@
 """Capa do Reel 27/11 (Eulino Falante) — padrão capa 3 colorida, etiqueta do eixo LEGÍVEL (Pedro 27/11),
 título dentro do recorte 3:4 da grade (y 240–1680). Gera 2 títulos x posição automática (longe do rosto)."""
-import os
+import os, json
+CC = json.loads(os.environ.get("CAPA_CFG", "{}"))
 from pathlib import Path
 from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter, ImageStat
 import numpy as np, docker
-B = Path("/dados/r2711/capa"); B.mkdir(parents=True, exist_ok=True)
+B = Path(CC.get("out", "/dados/r2711/capa")); B.mkdir(parents=True, exist_ok=True)
 FID = os.environ.get("FOTO_ID", "128brvDxXXwaBxgxO8tsKzDar5D19Cue1")
 cs = docker.from_env().containers.get("assumpcao-sync")
 def rc(*args):
     cmd = ['sh', '-c', 'export RCLONE_CONFIG_GDRIVE_TOKEN="{\\"access_token\\":\\"\\",\\"token_type\\":\\"Bearer\\",\\"refresh_token\\":\\"$GDRIVE_REFRESH\\",\\"expiry\\":\\"2000-01-01T00:00:00Z\\"}"; exec rclone "$@"', 'x', *args]
     r = cs.exec_run(cmd, demux=True); return r.exit_code, (r.output[1] or b"").decode()[-300:]
 src = B / "src"; src.mkdir(exist_ok=True)
+if CC.get("foto_local"):
+    import shutil; [f.unlink() for f in src.glob("*")]; shutil.copy(CC["foto_local"], src / Path(CC["foto_local"]).name)
 if not list(src.glob("*")): print("copyid", rc("backend", "copyid", "gdrive:", FID, str(src) + "/"), flush=True)
 foto = sorted(src.glob("*"))[0]; W, H = 1080, 1920
 im0 = ImageOps.fit(ImageOps.exif_transpose(Image.open(foto)).convert("RGB"), (W, H), Image.LANCZOS)
@@ -19,7 +22,7 @@ from PIL import ImageEnhance
 lut = [int(255 * ((i / 255) ** 1.35)) for i in range(256)]
 im0 = im0.point(lut * 3)
 im0 = ImageEnhance.Contrast(im0).enhance(1.18)
-im0 = ImageOps.grayscale(im0).convert("RGB")   # Pedro 27/11: capa de hoje é P&B
+if CC.get("pb", True): im0 = ImageOps.grayscale(im0).convert("RGB")   # P&B só quando pedido
 g = np.asarray(im0.convert("L"), dtype=np.float32)
 def calma(y0, y1):  # menos detalhe = melhor lugar para o título
     a = g[y0:y1]; return float(np.abs(np.diff(a, axis=1)).mean() + np.abs(np.diff(a, axis=0)).mean())
@@ -69,7 +72,10 @@ def capa(nome, l1, l2, dest, eixo="criar", tam=118):
     pv.save(B / f"{nome}_previa.jpg", quality=82)
     grade = im.crop((0, 240, W, 1680)).resize((360, 480), Image.LANCZOS); grade.save(B / f"{nome}_grade.jpg", quality=82)
     print(nome, "y0", y0, "lum", round(lum), "dentro do 3:4:", 240 <= y0 and y0 + alt + 80 <= 1680, flush=True)
-capa("capa-r2711-final", [("Quem te ", False), ("proibiu", True)], [("de começar?", False)], None)   # título aprovado (recado #78)
+if CC.get("titulos"):
+    for nome, l1, l2, eixo in CC["titulos"]: capa(nome, [tuple(x) for x in l1], [tuple(x) for x in l2], None, eixo=eixo)
+else:
+    capa("capa-r2711-final", [("Quem te ", False), ("proibiu", True)], [("de começar?", False)], None)   # título aprovado (recado #78)
 im0.resize((405, 720), Image.LANCZOS).save(B / "foto_previa.jpg", quality=80)
-print("rclone", rc("copy", str(B), "gdrive:_analises/r2711/capa", "--exclude", "src/**"), flush=True)
+print("rclone", rc("copy", str(B), CC.get("drive", "gdrive:_analises/r2711/capa"), "--exclude", "src/**"), flush=True)
 print("FIM-CAPA", flush=True)
