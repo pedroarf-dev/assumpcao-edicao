@@ -221,7 +221,7 @@ if assin.exists():
     sh("ffmpeg", "-y", "-v", "error", "-i", assin, "-t", f"{da:.2f}", "-vf", "fps=30,format=rgba,scale=300:-1,pad=1080:1920:1080-iw-70:1920-ih-260:color=black@0", "-an", "-c:v", "png", f)
     entradas += ["-itsoffset", f"{ini:.3f}", "-i", f]
     fc.append(f"{base}[{idx}:v]overlay=eof_action=pass:enable='between(t,{ini:.3f},{dur:.3f})'[v{idx}]"); base = f"[v{idx}]"; idx += 1
-fc.append(f"{base}eq=contrast=1.04:saturation=1.08,subtitles='{leg}':fontsdir='{FONTS}'[vf]")
+fc.append(f"{base}{CFG.get('base_eq', 'eq=contrast=1.04:saturation=1.08')},subtitles='{leg}':fontsdir='{FONTS}'[vf]")
 rnn = Path("/cache/sh.rnnn")
 fc.append("[0:a]highpass=f=80" + (f",arnndn=m='{rnn}':mix=0.7" if rnn.exists() else "") + ",acompressor=threshold=-20dB:ratio=2.5:attack=5:release=150,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
 final = OUT / f"{CFG.get('titulo', 'Por onde eu comeco')} - {V}.mp4"
