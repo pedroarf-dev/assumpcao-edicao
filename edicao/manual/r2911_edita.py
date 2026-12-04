@@ -36,7 +36,7 @@ if not CFR.exists():
 clips, t = [], 0.0
 for k, s in enumerate(CFG["sel"]):
     fid, w0, w1 = s; u = FR[fid]; ws = u["w"][w0:(None if w1 == -1 else w1 + 1)]
-    a = ws[0][0] - PRE; b = ws[-1][1] + POS + (0.25 if fid in CFG.get("pausa", []) else 0)
+    a = ws[0][0] - PRE; b = ws[-1][1] + float(CFG.get("pos", {}).get(str(fid), POS)) + (0.25 if fid in CFG.get("pausa", []) else 0)
     if k == len(CFG["sel"]) - 1: b += float(CFG.get("parado", 1.4))
     f0 = round(a * FPS); nf = max(1, round(b * FPS) - f0)
     clips.append({"fid": fid, "a": f0 / FPS, "nf": nf, "o": t, "ws": ws}); t += nf / FPS
@@ -221,9 +221,17 @@ if assin.exists():
     sh("ffmpeg", "-y", "-v", "error", "-i", assin, "-t", f"{da:.2f}", "-vf", "fps=30,format=rgba,scale=300:-1,pad=1080:1920:1080-iw-70:1920-ih-260:color=black@0", "-an", "-c:v", "png", f)
     entradas += ["-itsoffset", f"{ini:.3f}", "-i", f]
     fc.append(f"{base}[{idx}:v]overlay=eof_action=pass:enable='between(t,{ini:.3f},{dur:.3f})'[v{idx}]"); base = f"[v{idx}]"; idx += 1
-fc.append(f"{base}{CFG.get('base_eq', 'eq=contrast=1.04:saturation=1.08')},subtitles='{leg}':fontsdir='{FONTS}'[vf]")
+pens = [(c["o"], c["o"] + c["nf"] / FPS) for c in clips if c["fid"] in CFG.get("pensamento", [])]
+en_p = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in pens)
+pb = f",hue=s=0:enable='{en_p}',eq=contrast=1.12:brightness=-0.03:enable='{en_p}'" if pens else ""
+fc.append(f"{base}{CFG.get('base_eq', 'eq=contrast=1.04:saturation=1.08')}{pb},subtitles='{leg}':fontsdir='{FONTS}'[vf]")
 rnn = Path("/cache/sh.rnnn")
-fc.append("[0:a]highpass=f=80" + (f",arnndn=m='{rnn}':mix=0.7" if rnn.exists() else "") + ",acompressor=threshold=-20dB:ratio=2.5:attack=5:release=150,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
+pre_a = "[0:a]highpass=f=80" + (f",arnndn=m='{rnn}':mix=0.7" if rnn.exists() else "") + ",acompressor=threshold=-20dB:ratio=2.5:attack=5:release=150"
+if pens:   # pensamento: eco só nesses trechos (mesmo áudio contínuo da câmera principal)
+    en_e = "+".join(f"between(t,{a:.3f},{b + 0.5:.3f})" for a, b in pens)
+    fc.append(pre_a + "[ad];[ad]asplit[seco][pe];[pe]asplit[p1][p2];[p1]adelay=120:all=1,volume=0.42[e1];[p2]adelay=260:all=1,volume=0.22[e2];[e1][e2]amix=inputs=2:normalize=0:duration=longest,volume=0:enable='not(" + en_e + ")'[eco];[seco][eco]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
+else:
+    fc.append(pre_a + ",loudnorm=I=-14:TP=-1.5:LRA=9[a]")
 final = OUT / f"{CFG.get('titulo', 'Por onde eu comeco')} - {V}.mp4"
 sh("ffmpeg", "-y", "-v", "error", *entradas, "-filter_complex", ";".join(fc), "-map", "[vf]", "-map", "[a]", "-t", f"{dur:.2f}", "-c:v", "libx264", "-preset", "medium", "-crf", "22",
    "-maxrate", "2600k", "-bufsize", "5200k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", final)
