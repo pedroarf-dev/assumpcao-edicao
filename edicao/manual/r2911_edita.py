@@ -69,9 +69,10 @@ if CFG.get("obras"):
         obras_ev.append([t0, None, ob])
     for j, e in enumerate(obras_ev):
         prox = obras_ev[j + 1][0] if j + 1 < len(obras_ev) else None
-        e[1] = min(prox, e[0] + 3.0) if prox else e[0] + float(CFG.get("obra_dur", 2.8))
-        if prox and prox - e[0] < 2.0:             # nomes muito colados: cada obra fica ~2,6 s em sequência
-            e[1] = e[0] + 2.6; obras_ev[j + 1][0] = e[1]
+        OD = float(CFG.get("obra_dur", 2.8))
+        e[1] = min(prox, e[0] + max(OD, 1.0) + 0.2) if prox else e[0] + OD
+        if prox and prox - e[0] < min(OD, 2.0):    # nomes muito colados: cada obra fica OD s em sequência
+            e[1] = e[0] + OD; obras_ev[j + 1][0] = e[1]
     bloq += [(e[0] - 0.5, e[1] + 0.5) for e in obras_ev]
 dest_ev = None
 if CFG.get("destaque"):
