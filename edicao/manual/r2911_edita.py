@@ -65,7 +65,7 @@ obras_ev = []
 if CFG.get("obras"):
     fid_o = CFG["obras"][0]["fid"]; co = next(c for c in clips if c["fid"] == fid_o)
     for j, ob in enumerate(CFG["obras"]):
-        x = acha_palavra(fid_o, ob["palavra"]); t0 = x[0] - 0.05 if x else co["o"] + 0.3 + j * 2.8
+        x = acha_palavra(fid_o, ob["palavra"]); t0 = max(0.0, x[0] - 0.05 - float(CFG.get("obra_antes", 0))) if x else co["o"] + 0.3 + j * 2.8
         obras_ev.append([t0, None, ob])
     for j, e in enumerate(obras_ev):
         prox = obras_ev[j + 1][0] if j + 1 < len(obras_ev) else None
@@ -229,7 +229,7 @@ rnn = Path("/cache/sh.rnnn")
 pre_a = "[0:a]highpass=f=80" + (f",arnndn=m='{rnn}':mix=0.7" if rnn.exists() else "") + ",acompressor=threshold=-20dB:ratio=2.5:attack=5:release=150"
 if pens:   # pensamento: eco só nesses trechos (mesmo áudio contínuo da câmera principal)
     en_e = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in pens)
-    fc.append(pre_a + "[ad];[ad]asplit[seco][pe];[pe]volume=0:enable='not(" + en_e + ")',asplit[p1][p2];[p1]adelay=90:all=1,volume=0.2[e1];[p2]adelay=180:all=1,volume=0.09[e2];[e1][e2]amix=inputs=2:normalize=0:duration=longest,volume=0:enable='not(" + en_e + ")'[eco];[seco][eco]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
+    fc.append(pre_a + "[ad];[ad]asplit[seco][pe];[pe]volume=0:enable='not(" + en_e + ")',asplit[p1][p2];[p1]adelay=60:all=1,volume=0.09[e1];[p2]adelay=120:all=1,volume=0.035[e2];[e1][e2]amix=inputs=2:normalize=0:duration=longest,volume=0:enable='not(" + en_e + ")'[eco];[seco][eco]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
 else:
     fc.append(pre_a + ",loudnorm=I=-14:TP=-1.5:LRA=9[a]")
 final = OUT / f"{CFG.get('titulo', 'Por onde eu comeco')} - {V}.mp4"
