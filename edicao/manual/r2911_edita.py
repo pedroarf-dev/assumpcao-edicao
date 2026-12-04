@@ -278,7 +278,9 @@ print("rclone", cs.exec_run(cmd).exit_code, flush=True)
 # 04/12: depois da ÚLTIMA versão entregue, mover os brutos usados (vídeo e foto da capa) para "03 Brutos usados"
 if CFG.get("mover") and not falhas and not rep and not CFG.get("so_render"):
     for src in CFG["mover"]:
-        dst = "03 Brutos usados/" + src.split("/")[-1]
-        c2 = cmd[:-3] + ["moveto", "gdrive:" + src, "gdrive:" + dst]
+        # caminhos relativos à pasta "Pedro Assumpção" (pai de Videos e de Fotos para capa)
+        R = "gdrive,root_folder_id=16lnAdss_qLz6YVo-MfhwCz_uuCI6yqMJ:"
+        dst = "Videos/03 Brutos usados/" + src.split("/")[-1]
+        c2 = cmd[:-3] + ["moveto", R + src, R + dst]
         print("mover", src, "->", dst, cs.exec_run(c2).exit_code, flush=True)
 print("FIM-EDITA", V, flush=True)
