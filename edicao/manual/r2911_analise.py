@@ -3,7 +3,7 @@ transcrição por frase com palavras, qualidade do apoio (nitidez/exposição po
 import json, os, subprocess, wave
 from pathlib import Path
 import numpy as np
-SLUG = os.environ.get("SLUG", "r2911"); PRI = os.environ.get("PRI", PRI); APO = os.environ.get("APO", APO)
+SLUG = os.environ.get("SLUG", "r2911"); PRI = os.environ.get("PRI", "principal2911.mp4"); APO = os.environ.get("APO", "apoio2911.mp4")
 B = Path(f"/dados/{SLUG}"); RAW = B / "raw"; AN = B / "an"; FR = AN / "frames"; OB = B / "obras"
 for p in (RAW, AN, FR, OB): p.mkdir(parents=True, exist_ok=True)
 def sh(*c, cap=False):
