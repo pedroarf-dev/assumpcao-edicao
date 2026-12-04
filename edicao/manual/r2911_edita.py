@@ -275,4 +275,10 @@ import docker
 cs = docker.from_env().containers.get("assumpcao-sync")
 cmd = ['sh', '-c', 'export RCLONE_CONFIG_GDRIVE_TOKEN="{\\"access_token\\":\\"\\",\\"token_type\\":\\"Bearer\\",\\"refresh_token\\":\\"$GDRIVE_REFRESH\\",\\"expiry\\":\\"2000-01-01T00:00:00Z\\"}"; exec rclone "$@"', 'x', "copy", str(OUT), f"gdrive:_analises/{SLUG}/out"]
 print("rclone", cs.exec_run(cmd).exit_code, flush=True)
+# 04/12: depois da ÚLTIMA versão entregue, mover os brutos usados (vídeo e foto da capa) para "03 Brutos usados"
+if CFG.get("mover") and not falhas and not rep and not CFG.get("so_render"):
+    for src in CFG["mover"]:
+        dst = "03 Brutos usados/" + src.split("/")[-1]
+        c2 = cmd[:-3] + ["moveto", "gdrive:" + src, "gdrive:" + dst]
+        print("mover", src, "->", dst, cs.exec_run(c2).exit_code, flush=True)
 print("FIM-EDITA", V, flush=True)
