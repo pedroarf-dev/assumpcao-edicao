@@ -2,7 +2,7 @@
 Env: SLUG, VID (arquivo em /dados/entregas), CFG (para listar os cortes), PASSO (s, padrão 0.5)."""
 import os, json, subprocess, numpy as np
 from pathlib import Path
-SLUG = os.environ["SLUG"]; VID = Path("/dados/entregas") / os.environ["VID"]; PASSO = float(os.environ.get("PASSO", "0.5"))
+SLUG = os.environ["SLUG"]; VID = max(Path("/dados/entregas").glob(os.environ["VID"]), key=lambda p: p.stat().st_mtime); print("VID", VID, flush=True); PASSO = float(os.environ.get("PASSO", "0.5"))
 OUT = Path(f"/dados/{SLUG}/olhar"); OUT.mkdir(parents=True, exist_ok=True)
 # cortes (mesma conta do r2911_edita)
 CFG = json.loads(os.environ.get("CFG", "{}"))
