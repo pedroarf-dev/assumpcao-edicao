@@ -228,8 +228,8 @@ fc.append(f"{base}{CFG.get('base_eq', 'eq=contrast=1.04:saturation=1.08')}{pb},s
 rnn = Path("/cache/sh.rnnn")
 pre_a = "[0:a]highpass=f=80" + (f",arnndn=m='{rnn}':mix=0.7" if rnn.exists() else "") + ",acompressor=threshold=-20dB:ratio=2.5:attack=5:release=150"
 if pens:   # pensamento: eco só nesses trechos (mesmo áudio contínuo da câmera principal)
-    en_e = "+".join(f"between(t,{a:.3f},{b + 0.5:.3f})" for a, b in pens)
-    fc.append(pre_a + "[ad];[ad]asplit[seco][pe];[pe]asplit[p1][p2];[p1]adelay=120:all=1,volume=0.42[e1];[p2]adelay=260:all=1,volume=0.22[e2];[e1][e2]amix=inputs=2:normalize=0:duration=longest,volume=0:enable='not(" + en_e + ")'[eco];[seco][eco]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
+    en_e = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in pens)
+    fc.append(pre_a + "[ad];[ad]asplit[seco][pe];[pe]volume=0:enable='not(" + en_e + ")',asplit[p1][p2];[p1]adelay=90:all=1,volume=0.2[e1];[p2]adelay=180:all=1,volume=0.09[e2];[e1][e2]amix=inputs=2:normalize=0:duration=longest,volume=0:enable='not(" + en_e + ")'[eco];[seco][eco]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=9[a]")
 else:
     fc.append(pre_a + ",loudnorm=I=-14:TP=-1.5:LRA=9[a]")
 final = OUT / f"{CFG.get('titulo', 'Por onde eu comeco')} - {V}.mp4"
