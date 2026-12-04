@@ -27,6 +27,7 @@ for pasta, d in ([] if os.environ.get("SEM_DOWNLOAD") else IDS.items()):
             if fs: fs[0].rename(pasta / n)
             for f in tmp.iterdir(): f.unlink()
             tmp.rmdir()
+if os.environ.get("QC"): subprocess.run(["python", "-u", str(Path(__file__).parent / "qc_bruto.py")])
 info = {}
 for p in sorted(RAW.glob("*.mp4")):
     j = json.loads(sh("ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", p, cap=True) or "{}")
