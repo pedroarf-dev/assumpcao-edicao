@@ -73,6 +73,10 @@ if CFG.get("obras"):
         e[1] = min(prox, e[0] + max(OD, 1.0) + 0.2) if prox else e[0] + OD
         if prox and prox - e[0] < min(OD, 2.0):    # nomes muito colados: cada obra fica OD s em sequência
             e[1] = e[0] + OD; obras_ev[j + 1][0] = e[1]
+    if CFG.get("obras_no_corte"):    # obras terminam antes da frase seguinte (volta ao rosto)
+        fim_c = co["o"] + co["nf"] / FPS - 0.03; d_ = obras_ev[-1][1] - fim_c
+        if d_ > 0:
+            for e in obras_ev: e[0] = max(0.0, e[0] - d_); e[1] -= d_
     bloq += [(e[0] - 0.5, e[1] + 0.5) for e in obras_ev]
 dest_ev = None
 if CFG.get("destaque"):
