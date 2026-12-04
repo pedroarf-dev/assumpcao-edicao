@@ -11,7 +11,8 @@ import json, os, re, shutil, subprocess, difflib, wave, random
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-B = Path(os.environ.get("BASE", "/dados/r2911")); RAW = B / "raw"; AN = B / "an"; OUT = B / "out"; TMP = B / "tmp"; OB = B / "obras"; FONTS = Path(os.environ.get("FONTS", "/cache/fonts"))
+SLUG = os.environ.get("SLUG", "r2911"); PRI = os.environ.get("PRI", "principal2911.mp4"); APO = os.environ.get("APO", "apoio2911.mp4")
+B = Path(os.environ.get("BASE", f"/dados/{SLUG}")); RAW = B / "raw"; AN = B / "an"; OUT = B / "out"; TMP = B / "tmp"; OB = B / "obras"; FONTS = Path(os.environ.get("FONTS", "/cache/fonts"))
 for p in (OUT, TMP): p.mkdir(parents=True, exist_ok=True)
 FR = json.load(open(AN / "frases.json")); CFG = json.loads(os.environ["CFG"]); V = CFG["versao"]
 SY = json.load(open(AN / "sync.json")); OFFA = SY["off"].get("por_palma") if SY.get("off") else None
@@ -28,7 +29,7 @@ def corrige(fid, p):
 PRE, POS = 0.08, 0.14
 CFR = TMP / "principal_cfr30.mov"
 if not CFR.exists():
-    sh("ffmpeg", "-y", "-v", "error", "-i", RAW / "principal2911.mp4", "-vf", "fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,format=yuv420p",
+    sh("ffmpeg", "-y", "-v", "error", "-i", RAW / PRI, "-vf", "fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,format=yuv420p",
        "-af", "aresample=48000:async=1,aformat=channel_layouts=mono", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-g", "30",
        "-c:a", "pcm_s16le", "-video_track_timescale", "30", TMP / "cfr_tmp.mov"); os.replace(TMP / "cfr_tmp.mov", CFR)
 # ---------- plano (só principal; base contínua) ----------
@@ -121,7 +122,7 @@ def fx_apoio(d):   # efeito opcional no apoio: push-in lento ancorado (reenquadr
     return v
 for k, e in enumerate([e for e in ev if e["tipo"] == "apoio"]):
     f = TMP / f"{V}_apoio{k}.mov"; d = e["t1"] - e["t0"]
-    sh("ffmpeg", "-y", "-v", "error", "-ss", f"{e['s0'] - OFFA:.4f}", "-i", RAW / "apoio2911.mp4", "-an", "-vf",
+    sh("ffmpeg", "-y", "-v", "error", "-ss", f"{e['s0'] - OFFA:.4f}", "-i", RAW / APO, "-an", "-vf",
        "fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" + fx_apoio(d) + ",setsar=1,format=yuv420p", "-frames:v", str(round(d * FPS)),
        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", f)
     entradas += ["-itsoffset", f"{e['t0']:.3f}", "-i", f]
@@ -260,17 +261,17 @@ rep = [f"{us[i][0]:.1f}s '{us[i][1][:40]}'" for i in range(len(us)) for j in ran
 info = {"dur": round(dur, 1), "cortes": len(clips), "trocas": len(ev), "apoio": sum(e["tipo"] == "apoio" for e in ev), "mb": round(final.stat().st_size / 1e6, 1),
         "lufs": li, "repeticoes": rep, "falhas": falhas}
 print("INFO", json.dumps(info, ensure_ascii=False), flush=True)
-ENT = Path("/dados/entregas"); dst = ENT / f"r2911-{V}.mp4"
+ENT = Path("/dados/entregas"); dst = ENT / f"{SLUG}-{V}.mp4"
 resumo = (f"🎬 Reel · {CFG.get('titulo_tg', 'Por onde eu começo')} — {V} (especial)\n⏱ {info['dur']:.0f} s · {info['cortes']} cortes · {info['trocas']} trocas de câmera "
           f"({info['apoio']} no apoio) · {li} LUFS\n\nNota: {CFG['nota']}/10\n{CFG['resumo']}\n\nNota a partir da transcrição + medidas + quadros.")
 if falhas or rep or info["mb"] > 48: print("NAO-ENTREGUE", flush=True)
 elif not CFG.get("so_render"):
     shutil.copy(final, dst)
     json.dump({"arquivo": str(dst), "titulo": CFG.get("titulo_tg", "Por onde eu começo"), "versao": V, "estilo": "especial", "nota": str(CFG["nota"]).replace(",", "."),
-               "resumo": resumo[:1020]}, open(ENT / f"r2911-{V}.json", "w"), ensure_ascii=False)
+               "resumo": resumo[:1020]}, open(ENT / f"{SLUG}-{V}.json", "w"), ensure_ascii=False)
     print("ENTREGUE", dst, flush=True)
 import docker
 cs = docker.from_env().containers.get("assumpcao-sync")
-cmd = ['sh', '-c', 'export RCLONE_CONFIG_GDRIVE_TOKEN="{\\"access_token\\":\\"\\",\\"token_type\\":\\"Bearer\\",\\"refresh_token\\":\\"$GDRIVE_REFRESH\\",\\"expiry\\":\\"2000-01-01T00:00:00Z\\"}"; exec rclone "$@"', 'x', "copy", str(OUT), "gdrive:_analises/r2911/out"]
+cmd = ['sh', '-c', 'export RCLONE_CONFIG_GDRIVE_TOKEN="{\\"access_token\\":\\"\\",\\"token_type\\":\\"Bearer\\",\\"refresh_token\\":\\"$GDRIVE_REFRESH\\",\\"expiry\\":\\"2000-01-01T00:00:00Z\\"}"; exec rclone "$@"', 'x', "copy", str(OUT), f"gdrive:_analises/{SLUG}/out"]
 print("rclone", cs.exec_run(cmd).exit_code, flush=True)
 print("FIM-EDITA", V, flush=True)

@@ -3,7 +3,8 @@ transcrição por frase com palavras, qualidade do apoio (nitidez/exposição po
 import json, os, subprocess, wave
 from pathlib import Path
 import numpy as np
-B = Path("/dados/r2911"); RAW = B / "raw"; AN = B / "an"; FR = AN / "frames"; OB = B / "obras"
+SLUG = os.environ.get("SLUG", "r2911"); PRI = os.environ.get("PRI", PRI); APO = os.environ.get("APO", APO)
+B = Path(f"/dados/{SLUG}"); RAW = B / "raw"; AN = B / "an"; FR = AN / "frames"; OB = B / "obras"
 for p in (RAW, AN, FR, OB): p.mkdir(parents=True, exist_ok=True)
 def sh(*c, cap=False):
     r = subprocess.run([str(x) for x in c], capture_output=True, text=True)
@@ -14,8 +15,9 @@ c = docker.from_env().containers.get("assumpcao-sync")
 def rc(*args):
     cmd = ['sh', '-c', 'export RCLONE_CONFIG_GDRIVE_TOKEN="{\\"access_token\\":\\"\\",\\"token_type\\":\\"Bearer\\",\\"refresh_token\\":\\"$GDRIVE_REFRESH\\",\\"expiry\\":\\"2000-01-01T00:00:00Z\\"}"; exec rclone "$@"', 'x', *args]
     r = c.exec_run(cmd, demux=True); return (r.output[0] or b"").decode() + (r.output[1] or b"").decode()[-300:]
-IDS = {RAW: {"principal2911.mp4": "1dpMUVMiyxtHNnvLT0-02dH6KjO5jXv3u", "apoio2911.mp4": "1k5LW5rCRHte0RfRYP9DnNCyWigXJafwk"},
-       OB: {"miro.png": "1eh-VPriq23xqBeWCJUx8zVITByBs9dXU", "picasso.png": "12SHe7hBNVJKADndAJjiKuDRRXBOmLTVP", "capa2911.jpg": "1PD32puX2evMOLHDXH8TljRdc3gDRpOR6"}}
+IDS = json.loads(os.environ["IDS"]) if os.environ.get("IDS") else {"raw": {PRI: "1dpMUVMiyxtHNnvLT0-02dH6KjO5jXv3u", APO: "1k5LW5rCRHte0RfRYP9DnNCyWigXJafwk"},
+       "obras": {"miro.png": "1eh-VPriq23xqBeWCJUx8zVITByBs9dXU", "picasso.png": "12SHe7hBNVJKADndAJjiKuDRRXBOmLTVP", "capa2911.jpg": "1PD32puX2evMOLHDXH8TljRdc3gDRpOR6"}}
+IDS = {B / k: v for k, v in IDS.items()}
 for pasta, d in ([] if os.environ.get("SEM_DOWNLOAD") else IDS.items()):
     for n, fid in d.items():
         if not (pasta / n).exists():
@@ -38,25 +40,25 @@ def wav(p):
     w = wave.open(str(o)); return np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
 X = {p.name: wav(p) for p in sorted(RAW.glob("*.mp4")) if info[p.name]["audio"]}
 def env(x, hop=160): n = len(x) // hop; return np.abs(x[:n * hop]).reshape(n, hop).max(1)
-er = env(X["principal2911.mp4"]); off = {}
+er = env(X[PRI]); off = {}
 def xcorr(a, b):  # lag (em amostras de 10 ms) tal que a[n] ~ b[n - lag]
     a = np.maximum(np.diff(a), 0); b = np.maximum(np.diff(b), 0); a = (a - a.mean()) / (a.std() + 1e-9); b = (b - b.mean()) / (b.std() + 1e-9)
     n = 1 << int(np.ceil(np.log2(len(a) + len(b)))); cc = np.fft.irfft(np.fft.rfft(a, n) * np.conj(np.fft.rfft(b, n)), n)
     cc = np.concatenate([cc[-(len(b) - 1):], cc[:len(a)]]); k = int(cc.argmax()); return k - (len(b) - 1), float(cc.max() / (np.sort(cc)[-50] + 1e-9))
-if "apoio2911.mp4" in X:
-    e = env(X["apoio2911.mp4"]); lag, conf = xcorr(er, e)
+if APO in X:
+    e = env(X[APO]); lag, conf = xcorr(er, e)
     pa, pb = int(er[:3000].argmax()), int(e[:3000].argmax())
     h = len(er) // 2; lag1, _ = xcorr(er[:h], e); lag2, _ = xcorr(er[h:], e); lag2 += h
     off = {"por_palma": round(lag / 100, 2), "corr_total": round(lag / 100, 2), "conf": round(conf, 2), "corr_1a_metade": round(lag1 / 100, 2),
            "corr_2a_metade": round(lag2 / 100, 2), "pico_principal": pa / 100, "pico_apoio": pb / 100}
-    del X["apoio2911.mp4"]
+    del X[APO]
 print("SYNC (t_principal = t_apoio + off)", json.dumps(off), flush=True)
 json.dump({"info": info, "off": off}, open(AN / "sync.json", "w"))
 # qualidade do apoio: a cada 0,5 s → nitidez (variância do laplaciano), média, % estourado
 q = []
-if "apoio2911.mp4" in info:
+if APO in info:
     W, H = 180, 320
-    pr = subprocess.run(["ffmpeg", "-v", "error", "-i", str(RAW / "apoio2911.mp4"), "-vf", f"fps=2,scale={W}:{H},format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    pr = subprocess.run(["ffmpeg", "-v", "error", "-i", str(RAW / APO), "-vf", f"fps=2,scale={W}:{H},format=gray", "-f", "rawvideo", "-"], capture_output=True)
     fr = np.frombuffer(pr.stdout, np.uint8)
     n = len(fr) // (W * H); fr = fr[:n * W * H].reshape(n, H, W).astype(np.float32)
     for i in range(n):
@@ -68,13 +70,13 @@ if "apoio2911.mp4" in info:
 json.dump(q, open(AN / "apoio_q.json", "w"))
 from faster_whisper import WhisperModel
 from faster_whisper.vad import get_speech_timestamps, VadOptions
-x = X["principal2911.mp4"]; m = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=2)
+x = X[PRI]; m = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=2)
 U = []
 for t in get_speech_timestamps(x, VadOptions(min_silence_duration_ms=350, speech_pad_ms=120, threshold=0.45)):
     a, b = t["start"], t["end"]
     if (b - a) / SR < 0.3: continue
     segs, _ = m.transcribe(x[a:b], language="pt", word_timestamps=True, vad_filter=False, condition_on_previous_text=False, beam_size=5,
-                           initial_prompt="Por onde eu começo se nunca pintei? Pega um café. Miró, Picasso. Horrível pra quem?")
+                           initial_prompt=os.environ.get("PROMPT", "Pega um café e bora trocar uma ideia sobre isso."))
     ws = [[round(a / SR + w.start, 2), round(a / SR + w.end, 2), w.word.strip(), round(w.probability, 2)] for s in segs for w in (s.words or [])]
     if ws: U.append({"ini": ws[0][0], "fim": ws[-1][1], "t": " ".join(w[2] for w in ws), "w": ws})
 for i, u in enumerate(U):
@@ -84,5 +86,5 @@ for p in sorted(RAW.glob("*.mp4")):
     d = info[p.name]["dur"]
     for k in range(8):
         tt = d * (k + 0.5) / 8; sh("ffmpeg", "-y", "-v", "error", "-ss", f"{tt:.1f}", "-i", p, "-frames:v", "1", "-vf", "scale=360:-2", FR / f"{p.stem}_{int(tt):04d}.jpg")
-print(rc("copy", "/dados/r2911/an", "gdrive:_analises/r2911", "--exclude", "*.wav"), flush=True)
+print(rc("copy", f"/dados/{SLUG}/an", f"gdrive:_analises/{SLUG}", "--exclude", "*.wav"), flush=True)
 print("FIM-ANALISE", flush=True)
